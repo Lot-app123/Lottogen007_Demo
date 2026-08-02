@@ -190,24 +190,53 @@ async def lottery_page(request: Request, user: CurrentUser):
 async def lottery_generate(
     user: CurrentUser,
     lottery_type: list[str] = Form(...),
+    main1: Optional[str] = Form(None), # จากที่ทำไว้ก่อนหน้า
+    main2: Optional[str] = Form(None), # จากที่ทำไว้ก่อนหน้า
 ):
     if not lottery_type:
         raise HTTPException(status_code=400, detail="กรุณาเลือกประเภทหวยอย่างน้อย 1 รายการ")
 
-    # ─── ไฟล์เดียว: ส่งตรง ─────────────────────────────────────────────────
-    if len(lottery_type) == 1:
-        img_bytes = create_image_bytes(lottery_type[0])
+    # ─── 1. จัดการข้อมูลและเรียงลำดับเวลา ────────────────────────────────────
+    parsed_lotteries = []
+    for item in lottery_type:
+        # แยกเวลาและชื่อออกจากกัน (เช่น "09:00|นิเคอิเช้า" -> time_str="09:00", name="นิเคอิเช้า")
+        if "|" in item:
+            time_str, name = item.split("|", 1)
+        else:
+            time_str, name = "", item
+        parsed_lotteries.append({"time": time_str, "name": name})
+
+    # เรียงลำดับตามเวลา (ถ้าไม่มีเวลาให้ไปอยู่ท้ายสุด โดยกำหนดค่าจำลองเป็น "99:99")
+    parsed_lotteries.sort(key=lambda x: x["time"] if x["time"] else "99:99")
+
+    # ─── 2. ไฟล์เดียว: ส่งตรง ───────────────────────────────────────────────
+    if len(parsed_lotteries) == 1:
+        lt_name = parsed_lotteries[0]["name"]
+        img_bytes = create_image_bytes(lt_name, main1, main2)
         return StreamingResponse(
             io.BytesIO(img_bytes),
             media_type="image/jpeg",
-            headers={"Content-Disposition": 'attachment; filename="lottery_result.jpg"'},
+            headers={"Content-Disposition": f'attachment; filename="{lt_name}.jpg"'},
         )
 
-    # ─── หลายไฟล์: ZIP ใน RAM ──────────────────────────────────────────────
+    # ─── 3. หลายไฟล์: ZIP ใน RAM พร้อมเรียงลำดับชื่อไฟล์ ───────────────────────
     zip_buf = io.BytesIO()
     with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
-        for lt in lottery_type:
-            zf.writestr(f"{lt}.jpg", create_image_bytes(lt))
+        # enumerate จะช่วยรันเลข 1, 2, 3...
+        for idx, lt in enumerate(parsed_lotteries, start=1):
+            
+            # แปลงเครื่องหมาย : เป็น . เพื่อใช้เป็นชื่อไฟล์ได้ไม่ติด Error (เช่น 09:00 -> 09.00)
+            t_safe = lt["time"].replace(":", ".")
+            
+            # ตั้งชื่อไฟล์โดยเติมตัวเลขลำดับและเวลา (เช่น "01_08.25_ลาว EXTRA.jpg")
+            if t_safe:
+                filename = f"{idx:02d}_{t_safe}_{lt['name']}.jpg"
+            else:
+                filename = f"{idx:02d}_{lt['name']}.jpg"
+                
+            # ส่งแค่ lt['name'] ไปสร้างรูปภาพ เพื่อไม่ให้มีตัวเลขลำดับไปโผล่ในรูปภาพจริงๆ
+            zf.writestr(filename, create_image_bytes(lt['name'], main1, main2))
+            
     zip_buf.seek(0)
 
     return StreamingResponse(
