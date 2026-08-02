@@ -190,8 +190,6 @@ async def lottery_page(request: Request, user: CurrentUser):
 async def lottery_generate(
     user: CurrentUser,
     lottery_type: list[str] = Form(...),
-    main1: Optional[str] = Form(None), # จากที่ทำไว้ก่อนหน้า
-    main2: Optional[str] = Form(None), # จากที่ทำไว้ก่อนหน้า
 ):
     if not lottery_type:
         raise HTTPException(status_code=400, detail="กรุณาเลือกประเภทหวยอย่างน้อย 1 รายการ")
