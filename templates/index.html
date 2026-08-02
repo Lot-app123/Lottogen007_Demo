@@ -601,9 +601,13 @@ function renderList() {
 
     const row = document.createElement('label');
     row.className = 'lottery-row' + (isChecked ? ' checked' : '');
+    
+    // แนบเวลาเข้าไปใน value ด้วยรูปแบบ เวลา|ชื่อหวย (ถ้าไม่มีเวลาให้ใส่แค่ |ชื่อหวย)
+    const val = item.time ? `${item.time}|${item.name}` : `|${item.name}`;
+
     row.innerHTML = `
       <div class="cb-wrap">
-        <input type="checkbox" name="lottery_type" value="${item.name}"${isChecked ? ' checked' : ''}>
+        <input type="checkbox" name="lottery_type" value="${val}"${isChecked ? ' checked' : ''}>
         <div class="cb-box">
           <svg width="9" height="7" viewBox="0 0 10 8" fill="none">
             <path d="M1 4l3 3 5-6" stroke="#0a0b0f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
